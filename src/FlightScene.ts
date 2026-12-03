@@ -1,7 +1,8 @@
 import Phaser from 'phaser'
 import { AIRFRAMES, drawAirframe, type AirframeId } from './airframes.ts'
 import { paintBeam, paintCloud, paintTerrain, seededRandom } from './art.ts'
-import { flightCameraZoom } from './flight-camera.ts'
+import { flightAircraftScale, flightCameraBounds, flightCameraZoom } from './flight-camera.ts'
+import { paintTerrainBackdrop } from './terrain-backdrop.ts'
 import { isPaintingFlightId, PaintingTour, STARRY_PLACES, type PaintingFlightId } from './painting-sky.ts'
 import { Aircraft, follow, type Controls } from './flight.ts'
 import { drawFerry, type WakePoint } from './harbour-view.ts'
@@ -50,6 +51,9 @@ export class FlightScene extends Phaser.Scene {
   private duneLabels: Phaser.GameObjects.Text[] = []
   private pagodaLabel!: Phaser.GameObjects.Text
   private terrain!: Phaser.GameObjects.Image
+  private backdrop!: Phaser.GameObjects.Image
+  private backdropMap?: FlightPlan['id']
+  private previousCameraBounds?: { x: number; y: number; width: number; height: number }
   private scenery: FlightPlan['id'] = 'coast'
   private clouds: { sprite: Phaser.GameObjects.Image; x: number; y: number; wind: number }[] = []
   private labels: { site: (typeof SITES)[number]; text: Phaser.GameObjects.Text }[] = []
@@ -70,6 +74,7 @@ export class FlightScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, WORLD.width, WORLD.height)
     this.textures.addCanvas('terrain-coast', paintTerrain())
     this.textures.addCanvas('light-beam', paintBeam())
+    this.backdrop = this.add.image(0, 0, '__WHITE').setOrigin(0).setDepth(-1).setVisible(false)
     this.terrain = this.add.image(0, 0, 'terrain-coast').setOrigin(0)
     this.water = this.add.graphics().setDepth(0.5).setScale(WORLD.width / 900).setVisible(false)
     const tower = STATIONS[0]
@@ -158,7 +163,6 @@ export class FlightScene extends Phaser.Scene {
     if (!isWorldFlightId(next) && !isPaintingFlightId(next) && !this.textures.exists(texture)) this.textures.addCanvas(texture, paintTerrain(false, next))
     const bounds = flightBounds(next)
     this.terrain.setTexture(texture).setDisplaySize(bounds.width, bounds.height)
-    this.cameras.main.setBounds(0, 0, bounds.width, bounds.height)
     if (this.scenery !== 'coast') this.textures.remove('terrain-' + this.scenery)
     this.scenery = next
     if (!isPaintingFlightId(next)) this.paintingTour = undefined
@@ -262,9 +266,11 @@ export class FlightScene extends Phaser.Scene {
     }
     const camera = this.cameras.main
     const inMenu = this.mode === 'menu'
-    const zoom = flightCameraZoom(camera, flightBounds(this.scenery), inKyoto ? 'kyoto' : inWorld || inPainting ? 'world' : 'coast', inPainting ? 0.89 : inKyoto && !this.reducedMotion ? this.kyotoZoom : 1)
-    camera.setZoom(inMenu ? Math.max(camera.width / 2110, camera.height / 1540)
-      : zoom)
+    const bounds = flightBounds(this.scenery)
+    const zoom = inMenu ? Math.max(camera.width / 2110, camera.height / 1540)
+      : flightCameraZoom(camera, bounds, inKyoto ? 'kyoto' : inWorld || inPainting ? 'world' : 'coast', inPainting ? 0.89 : inKyoto && !this.reducedMotion ? this.kyotoZoom : 1)
+    this.updateCameraBounds(inMenu, bounds, zoom)
+    camera.setZoom(zoom)
     camera.centerOn(inMenu ? (camera.width < 680 ? 1710 : 1500) : this.cameraX, inMenu ? 1055 : this.cameraY)
     const time = this.reducedMotion ? 0 : this.weatherClock
     const animateWater = !this.reducedMotion && (inSydney || inVik || inWalvis)
@@ -299,6 +305,28 @@ export class FlightScene extends Phaser.Scene {
     if (!inMenu) this.drawAircraft(inPainting)
     this.drawRain(inMenu || inVik || inWalvis, time)
     this.hooks.update(this)
+  }
+
+  private updateCameraBounds(inMenu: boolean, bounds: { width: number; height: number }, zoom: number) {
+    const camera = this.cameras.main
+    const next = inMenu ? { x: 0, y: 0, ...bounds } : flightCameraBounds(camera, bounds, zoom)
+    const previous = this.previousCameraBounds
+    if (!previous || next.x !== previous.x || next.y !== previous.y || next.width !== previous.width || next.height !== previous.height) {
+      camera.setBounds(next.x, next.y, next.width, next.height)
+      this.previousCameraBounds = next
+    }
+
+    const needsBackdrop = next.x !== 0 || next.y !== 0
+    this.backdrop.setVisible(needsBackdrop)
+    if (!needsBackdrop || this.backdropMap === this.scenery) return
+    const source = this.terrain.texture.getSourceImage()
+    if (!(source instanceof HTMLCanvasElement || source instanceof HTMLImageElement)) return
+    const key = 'wide-camera-backdrop'
+    this.backdrop.setTexture('__WHITE')
+    if (this.textures.exists(key)) this.textures.remove(key)
+    this.textures.addCanvas(key, paintTerrainBackdrop(source))
+    this.backdrop.setTexture(key).setPosition(-bounds.width, -bounds.height).setDisplaySize(bounds.width * 3, bounds.height * 3)
+    this.backdropMap = this.scenery
   }
 
   private drawMarkers(inMenu: boolean, time: number) {
@@ -394,6 +422,7 @@ export class FlightScene extends Phaser.Scene {
     const lift = this.reducedMotion ? 0 : plane.lift
     const bank = clamp(plane.bank, -1, 1)
     const speedStretch = 1 + lift * 0.011
+    const modelScale = flightAircraftScale(this.cameras.main.zoom)
     const shade = this.shadow.clear().setPosition(plane.x + (grounded ? 4 : 23), plane.y + (grounded ? 6 : 25)).setRotation(angle)
     if (!inPainting) shade.fillStyle(0x050c17, 0.34).fillEllipse(0, 4, 16, 59).fillEllipse(0, 1, plane.airframe === 'petrel' ? 84 : 64, 11)
 
@@ -407,14 +436,14 @@ export class FlightScene extends Phaser.Scene {
     }
     if (inPainting) {
       this.paintingAircraft.setPosition(plane.x, plane.y - lift).setRotation(angle)
-        .setDisplaySize(60 * (1 - Math.abs(bank) * 0.22), 60 * speedStretch)
+        .setDisplaySize(60 * modelScale * (1 - Math.abs(bank) * 0.22), 60 * modelScale * speedStretch)
       return
     }
     const pen = this.aircraft.clear().setPosition(
       plane.x + Math.cos(plane.heading) * lift * 0.7,
       plane.y + Math.sin(plane.heading) * lift * 0.7 - lift,
     ).setRotation(angle)
-      .setScale(1 - Math.abs(bank) * 0.26, speedStretch)
+      .setScale(modelScale * (1 - Math.abs(bank) * 0.26), modelScale * speedStretch)
     pen.fillStyle(0x06121e, 0.63).fillEllipse(0, 3, 18, 67)
     const prop = this.reducedMotion ? 0.35 : 0.28 + Math.sin((plane.airtime + this.rolloutTime) * 74) * 0.22
     drawAirframe(pen, plane.airframe, bank, (grounded && this.mode === 'arrival') || this.journey.glide?.powered === false ? 0.13 : prop)
