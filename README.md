@@ -1,8 +1,18 @@
 # 夜航 · Night Passage
 
-从白堤学习夜航，再到地球仪上选下一站。七个航段把飞行分成不同的小任务，从沿岸巡查、雨区归航和黎明落地，走到世界各地的港湾、河道、黑沙和沙丘。
+从白堤学习夜航，再到地球仪上选下一站。八个航段把飞行分成不同的小任务，从沿岸巡查、雨区归航和黎明落地，走到世界各地的港湾、河道、黑沙、沙丘和普罗旺斯的夜色。
 
 ![《夜航》开始界面](docs/screenshots/title.png)
+
+## 实机截图
+
+| 鲸湾港 · 雾尽沙海 | 冰岛维克 · 黑岸来风 |
+| :---: | :---: |
+| ![鲸湾港：橙色沙丘与深青海岸的飞行画面](docs/screenshots/walvis.webp) | ![冰岛维克：沿黑沙海岸测风的飞行画面](docs/screenshots/vik.webp) |
+
+| 悉尼港 · 最后一班渡轮 | 圣雷米 · 星月夜 |
+| :---: | :---: |
+| ![悉尼港：在港湾上空伴飞渡轮](docs/screenshots/sydney-flight.webp) | ![圣雷米：乘 19 世纪气球飞过梵高画风的田野](docs/screenshots/saint-remy-flight.webp) |
 
 ## 启动
 
@@ -34,7 +44,7 @@ npm run dev
 
 主界面的「自由巡游」可以把已开放的场景和飞机交叉搭配。白燕转向均衡，海燕的双发和浮筒轮廓更宽，云雀的低速更慢、转向更快。
 
-「世界航线」可以直接选任何一站。四站都完成后会开启环航日志，所有航段仍可重飞。
+「世界航线」可以直接选任何一站。五站都完成后会开启环航日志，所有航段仍可重飞。
 
 | 目的地 | 飞行目标 |
 | --- | --- |
@@ -42,8 +52,9 @@ npm run dev
 | 京都 | 飞过上游木桥后，任选沿河桥灯或东岸灯巷，出河湾看城灯亮起，再飞到八坂塔 |
 | 冰岛维克 | 修正侧风，沿黑沙岸测够十段再进入岬角背风处 |
 | 鲸湾港 | 松开油门借过两道沙脊的上升气流，再滑翔到泻湖。余高不足可以加油爬升 |
+| 圣雷米 · 星月夜 | 乘气球到访橄榄林、圣保罗修道院与旧城，顺序不限 |
 
-[世界航线与美术设计](docs/world-atlas.md) · [京都夜航设计](docs/kyoto-night-flight.md) · [悉尼](docs/screenshots/sydney.png) · [冰岛](docs/screenshots/vik.png) · [鲸湾港](docs/screenshots/walvis.png) · [环航日志](docs/screenshots/world-record.png)
+[世界航线与美术设计](docs/world-atlas.md) · [京都夜航设计](docs/kyoto-night-flight.md) · [环航日志](docs/screenshots/world-record.png)
 
 ## 工程
 
