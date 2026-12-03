@@ -125,6 +125,7 @@ export function mountAtlas(
       <dt>天气</dt><dd>${destination.condition}</dd>
       <dt>美术</dt><dd>${destination.art}</dd>
       <dt>机型</dt><dd>${destination.aircraft}</dd></dl>
+      ${route?.artwork ? '<p><a href="' + route.artwork.url + '" target="_blank" rel="noopener noreferrer">' + route.artwork.name + ' ↗</a></p>' : ''}
       ${route ? '<button type="button" class="primary atlas-depart">' + route.depart + '</button><p class="atlas-load-note" role="status"></p>' : ''}`
     const depart = brief.querySelector<HTMLButtonElement>('.atlas-depart')
     depart?.addEventListener('click', async () => {

@@ -3,7 +3,8 @@ import { AIRFRAMES, drawAirframe, type AirframeId } from './airframes.ts'
 import { paintBeam, paintCloud, paintTerrain, seededRandom } from './art.ts'
 import { flightAircraftScale, flightCameraBounds, flightCameraZoom } from './flight-camera.ts'
 import { paintTerrainBackdrop } from './terrain-backdrop.ts'
-import { isPaintingFlightId, PaintingTour, STARRY_PLACES, type PaintingFlightId } from './painting-sky.ts'
+import { Balloon, drawBalloon } from './balloon.ts'
+import { SAINT_REMY_PLACES } from './saint-remy.ts'
 import { Aircraft, follow, type Controls } from './flight.ts'
 import { drawFerry, type WakePoint } from './harbour-view.ts'
 import { HARBOUR_LANDMARKS } from './harbour.ts'
@@ -22,7 +23,6 @@ type Hooks = {
   update: (scene: FlightScene) => void
   record: (site: Site) => void
   arrival: (seconds: number) => void
-  paintingVisit: (name: string, note: string, completed: boolean) => void
 }
 
 export class FlightScene extends Phaser.Scene {
@@ -33,8 +33,6 @@ export class FlightScene extends Phaser.Scene {
   readonly keys = new Set<string>()
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
   private aircraft!: Phaser.GameObjects.Graphics
-  private paintingAircraft!: Phaser.GameObjects.Image
-  paintingTour?: PaintingTour
   private shadow!: Phaser.GameObjects.Graphics
   private markers!: Phaser.GameObjects.Graphics
   private kyotoGround!: Phaser.GameObjects.Graphics
@@ -107,7 +105,6 @@ export class FlightScene extends Phaser.Scene {
     this.streaks = this.add.graphics().setDepth(6)
     this.shadow = this.add.graphics().setDepth(2)
     this.aircraft = this.add.graphics().setDepth(7)
-    this.paintingAircraft = this.add.image(0, 0, '__WHITE').setDepth(7).setVisible(false)
     this.markers = this.add.graphics().setDepth(9)
     this.kyotoGround = this.add.graphics().setDepth(1)
     this.rain = this.add.graphics().setScrollFactor(0).setDepth(8)
@@ -141,7 +138,8 @@ export class FlightScene extends Phaser.Scene {
   }
 
   startFlight(plan: FlightPlan = FLIGHTS[0], airframe: AirframeId = plan.airframe, exploring = false) {
-    this.plane = new Aircraft(plan.start, airframe, flightBounds(plan.id))
+    this.plane = plan.id === 'saint-remy' ? new Balloon(plan.start, flightBounds(plan.id))
+      : new Aircraft(plan.start, airframe, flightBounds(plan.id))
     this.journey = new Journey(plan, exploring)
     this.cameraX = this.plane.x
     this.cameraY = this.plane.y - 75
@@ -152,7 +150,6 @@ export class FlightScene extends Phaser.Scene {
     this.airCurrent = undefined
     this.rolloutTime = 0
     this.wakeTrace = []
-    this.paintingTour = isPaintingFlightId(plan.id) ? new PaintingTour() : undefined
     this.mode = exploring ? 'free' : 'flight'
     this.showScenery(plan.id)
   }
@@ -160,20 +157,11 @@ export class FlightScene extends Phaser.Scene {
   showScenery(next: FlightPlan['id']) {
     if (next === this.scenery) return
     const texture = 'terrain-' + next
-    if (!isWorldFlightId(next) && !isPaintingFlightId(next) && !this.textures.exists(texture)) this.textures.addCanvas(texture, paintTerrain(false, next))
+    if (!isWorldFlightId(next) && !this.textures.exists(texture)) this.textures.addCanvas(texture, paintTerrain(false, next))
     const bounds = flightBounds(next)
     this.terrain.setTexture(texture).setDisplaySize(bounds.width, bounds.height)
     if (this.scenery !== 'coast') this.textures.remove('terrain-' + this.scenery)
     this.scenery = next
-    if (!isPaintingFlightId(next)) this.paintingTour = undefined
-  }
-
-  preparePaintingScenery(id: PaintingFlightId, map: HTMLImageElement, aircraft: HTMLImageElement) {
-    const texture = 'terrain-' + id
-    const frame = 'aircraft-' + id
-    if (!this.textures.exists(texture)) this.textures.addImage(texture, map)
-    if (!this.textures.exists(frame)) this.textures.addImage(frame, aircraft)
-    this.paintingAircraft.setTexture(frame)
   }
 
   prepareWorldScenery(id: WorldFlightId, image: HTMLImageElement) {
@@ -192,7 +180,7 @@ export class FlightScene extends Phaser.Scene {
     const inVik = this.scenery === 'vik'
     const inWalvis = this.scenery === 'walvis'
     const inWorld = isWorldFlightId(this.scenery)
-    const inPainting = isPaintingFlightId(this.scenery)
+    const inSaintRemy = this.scenery === 'saint-remy'
     if (flying || this.mode === 'menu') this.weatherClock += dt
     if (flying) {
       const turn = Number(this.keys.has('ArrowRight') || this.keys.has('KeyD'))
@@ -205,14 +193,12 @@ export class FlightScene extends Phaser.Scene {
       const rainAt = rainFlight ? { x: 1135, y: 1455 } : { x: 1230, y: 1640 }
       this.airCurrent = inVik ? coastalWind(plane, plane.airtime) : undefined
       const clearing = clamp((river?.revealTime ?? 0) / KYOTO_REVEAL_SECONDS, 0, 1)
-      this.weather = inSydney || inPainting ? 0 : inKyoto ? 0.55 - clearing * 0.47 : inWalvis ? 0.25 : this.airCurrent ? Math.hypot(this.airCurrent.x, this.airCurrent.y) / 90
+      this.weather = inSydney || inSaintRemy ? 0 : inKyoto ? 0.55 - clearing * 0.47 : inWalvis ? 0.25 : this.airCurrent ? Math.hypot(this.airCurrent.x, this.airCurrent.y) / 90
         : follow(this.weather, clamp(((rainFlight ? 950 : 690) - distance(plane, rainAt)) / 510, 0, 1), 2.1, dt)
       plane.step(dt, {
         turn: clamp(turn + this.touch.turn, -1, 1),
         throttle: gliderPower ? 1 : throttle,
       }, inSydney ? 0.12 + Math.max(0, Math.sin(plane.airtime * 0.35)) * 0.19 : rainFlight ? this.weather : 0, this.airCurrent)
-      const seen = this.paintingTour?.visit(plane)
-      if (seen) this.hooks.paintingVisit(seen.name, seen.note, this.paintingTour?.seen.size === STARRY_PLACES.length)
       if (this.mode === 'flight') {
         const site = this.journey.step(plane, dt, gliderPower)
         if (this.journey.finished) {
@@ -268,7 +254,7 @@ export class FlightScene extends Phaser.Scene {
     const inMenu = this.mode === 'menu'
     const bounds = flightBounds(this.scenery)
     const zoom = inMenu ? Math.max(camera.width / 2110, camera.height / 1540)
-      : flightCameraZoom(camera, bounds, inKyoto ? 'kyoto' : inWorld || inPainting ? 'world' : 'coast', inPainting ? 0.89 : inKyoto && !this.reducedMotion ? this.kyotoZoom : 1)
+      : flightCameraZoom(camera, bounds, inKyoto ? 'kyoto' : inWorld ? 'world' : 'coast', inKyoto && !this.reducedMotion ? this.kyotoZoom : 1)
     this.updateCameraBounds(inMenu, bounds, zoom)
     camera.setZoom(zoom)
     camera.centerOn(inMenu ? (camera.width < 680 ? 1710 : 1500) : this.cameraX, inMenu ? 1055 : this.cameraY)
@@ -283,12 +269,12 @@ export class FlightScene extends Phaser.Scene {
     this.kyotoGround.setVisible(inKyoto)
     if (inKyoto && river) drawKyotoGround(this.kyotoGround, river, time, this.reducedMotion)
     this.beam.rotation = time * 0.28 - 0.28
-    this.beam.setVisible(!inWorld && !inPainting)
-    this.beamLamp.setVisible(!inWorld && !inPainting)
+    this.beam.setVisible(!inWorld)
+    this.beamLamp.setVisible(!inWorld)
     this.beam.setAlpha(this.scenery === 'dawn' ? 0.38 : 1)
     this.clouds.forEach(({ sprite, x, y, wind }, index) => {
       sprite.setPosition(x + Math.sin(time * 0.042 + y) * wind * 5, y + Math.cos(time * 0.055 + x) * wind * 1.7)
-      sprite.setVisible((!inWorld && !inPainting) || (inSydney && index % 5 === 0 && !this.reducedMotion))
+      sprite.setVisible(!inWorld || (inSydney && index % 5 === 0 && !this.reducedMotion))
     })
     this.ferry.setVisible(inSydney)
     this.wake.setVisible(inSydney)
@@ -297,12 +283,11 @@ export class FlightScene extends Phaser.Scene {
     this.duneLabels.forEach(label => label.setVisible(inWalvis && distance(label, plane) < 760))
     this.pagodaLabel.setVisible(inKyoto && (river?.revealTime !== undefined || distance(this.pagodaLabel, plane) < 420))
     if (inSydney && escort) drawFerry(this.ferry, this.wake, escort, this.wakeTrace, this.reducedMotion)
-    this.aircraft.setVisible(!inMenu && !inPainting)
-    this.paintingAircraft.setVisible(!inMenu && inPainting)
-    this.shadow.setVisible(!inMenu && !inPainting)
-    this.streaks.setVisible(!inMenu)
+    this.aircraft.setVisible(!inMenu)
+    this.shadow.setVisible(!inMenu && !inSaintRemy)
+    this.streaks.setVisible(!inMenu && !inSaintRemy)
     this.drawMarkers(inMenu, time)
-    if (!inMenu) this.drawAircraft(inPainting)
+    if (!inMenu) this.drawAircraft()
     this.drawRain(inMenu || inVik || inWalvis, time)
     this.hooks.update(this)
   }
@@ -332,10 +317,10 @@ export class FlightScene extends Phaser.Scene {
   private drawMarkers(inMenu: boolean, time: number) {
     const pen = this.markers.clear()
     const target = this.journey.target(this.plane)
-    if (isPaintingFlightId(this.scenery)) {
+    if (this.scenery === 'saint-remy') {
       this.labels.forEach(({ text }) => text.setVisible(false))
-      for (const place of STARRY_PLACES) {
-        if (distance(place, this.plane) > 520 || this.paintingTour?.seen.has(place.id)) continue
+      for (const place of SAINT_REMY_PLACES) {
+        if (distance(place, this.plane) > 520 || this.journey.saintRemy?.seen.has(place.id)) continue
         const breath = 0.5 + Math.sin(time * 1.45 + place.x) * 0.5
         pen.lineStyle(1.3, 0xffe5a5, 0.28 + breath * 0.18).strokeCircle(place.x, place.y, 14 + breath * 5)
         pen.fillStyle(0xffefc8, 0.82).fillCircle(place.x, place.y, 2.6)
@@ -415,7 +400,7 @@ export class FlightScene extends Phaser.Scene {
     }
   }
 
-  private drawAircraft(inPainting: boolean) {
+  private drawAircraft() {
     const plane = this.plane
     const angle = plane.heading + Math.PI / 2
     const grounded = this.journey.plan.landing && this.journey.finished
@@ -423,21 +408,22 @@ export class FlightScene extends Phaser.Scene {
     const bank = clamp(plane.bank, -1, 1)
     const speedStretch = 1 + lift * 0.011
     const modelScale = flightAircraftScale(this.cameras.main.zoom)
+    if (plane instanceof Balloon) {
+      const size = Math.max(modelScale, 24 / (60 * this.cameras.main.zoom))
+      const pen = this.aircraft.clear().setPosition(plane.x, plane.y - lift).setRotation(0).setScale(size)
+      drawBalloon(pen)
+      return
+    }
     const shade = this.shadow.clear().setPosition(plane.x + (grounded ? 4 : 23), plane.y + (grounded ? 6 : 25)).setRotation(angle)
-    if (!inPainting) shade.fillStyle(0x050c17, 0.34).fillEllipse(0, 4, 16, 59).fillEllipse(0, 1, plane.airframe === 'petrel' ? 84 : 64, 11)
+    shade.fillStyle(0x050c17, 0.34).fillEllipse(0, 4, 16, 59).fillEllipse(0, 1, plane.airframe === 'petrel' ? 84 : 64, 11)
 
     const trail = this.streaks.clear()
     for (let i = 1; i < this.trail.length; i++) {
       const previous = this.trail[i - 1]
       const current = this.trail[i]
       const alpha = Math.max(0, 1 - (plane.airtime - current.t) / 1.65)
-      trail.lineStyle(1 + (1 - alpha) * 5, inPainting ? (i % 3 === 0 ? 0xffd988 : 0x96b9f0) : 0xa3c4d9, alpha * (plane.speed > AIRFRAMES[plane.airframe].cruise * 1.23 ? 0.31 : 0.15))
+      trail.lineStyle(1 + (1 - alpha) * 5, 0xa3c4d9, alpha * (plane.speed > AIRFRAMES[plane.airframe].cruise * 1.23 ? 0.31 : 0.15))
         .lineBetween(previous.x, previous.y, current.x, current.y)
-    }
-    if (inPainting) {
-      this.paintingAircraft.setPosition(plane.x, plane.y - lift).setRotation(angle)
-        .setDisplaySize(60 * modelScale * (1 - Math.abs(bank) * 0.22), 60 * modelScale * speedStretch)
-      return
     }
     const pen = this.aircraft.clear().setPosition(
       plane.x + Math.cos(plane.heading) * lift * 0.7,

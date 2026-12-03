@@ -1,7 +1,6 @@
-import type { PaintingFlightId } from './painting-sky.ts'
 import type { FlightPlan, WorldFlightId } from './route.ts'
 
-export type Scenery = Exclude<FlightPlan['id'], WorldFlightId | PaintingFlightId>
+export type Scenery = Exclude<FlightPlan['id'], WorldFlightId>
 
 export const SCENERY = {
   coast: { sea: ['#0a1728', '#112c46', '#102234'], land: ['#253b48', '#1a2c3e', '#192738'],

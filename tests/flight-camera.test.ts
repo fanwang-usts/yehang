@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { flightAircraftScale, flightCameraBounds, flightCameraZoom } from '../src/flight-camera.ts'
-import { flightBounds, FLIGHTS, STARRY_NIGHT, SYDNEY, KYOTO, VIK, WALVIS, isWorldFlightId } from '../src/route.ts'
+import { flightBounds, FLIGHTS, SAINT_REMY, SYDNEY, KYOTO, VIK, WALVIS, isWorldFlightId } from '../src/route.ts'
 
 const desktop = { width: 1440, height: 900 }
 const mobile = { width: 390, height: 844 }
 const displays = [desktop, mobile, { width: 3440, height: 1440 }, { width: 450, height: 1350 }]
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, actual + ' != ' + expected)
-const plans = [...FLIGHTS, SYDNEY, KYOTO, VIK, WALVIS, STARRY_NIGHT]
+const plans = [...FLIGHTS, SYDNEY, KYOTO, VIK, WALVIS, SAINT_REMY]
 
 test('all eight maps show twice the previous width and height across displays', () => {
   for (const plan of plans) {
     const world = flightBounds(plan.id)
-    const framing = plan.id === 'kyoto' ? 'kyoto' : isWorldFlightId(plan.id) || plan.id === 'starry-night' ? 'world' : 'coast'
-    const beats = plan.id === 'kyoto' ? [1, 1.21, 0.85] : [plan.id === 'starry-night' ? 0.89 : 1]
+    const framing = plan.id === 'kyoto' ? 'kyoto' : isWorldFlightId(plan.id) ? 'world' : 'coast'
+    const beats = plan.id === 'kyoto' ? [1, 1.21, 0.85] : [1]
     for (const view of displays) {
       const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
       const base = framing === 'coast' ? clamp(view.width / 1250, 0.69, 1.13)

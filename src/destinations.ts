@@ -11,6 +11,9 @@ export const DESTINATIONS = [
   { id: 'walvis', position: [14.46, -22.95], city: '纳米比亚 · 鲸湾港', route: '雾尽沙海',
     condition: '沿岸海雾 · 清晨', art: '分层剪纸', aircraft: '长翼动力滑翔机',
     brief: '从鹈鹕角灯塔出发，借两道沙脊的风滑向泻湖。也可以往东绕飞干河床和粉盐田。' },
+  { id: 'saint-remy', position: [4.833, 43.776], city: '法国 · 圣雷米', route: '圣雷米 · 星月夜',
+    condition: '普罗旺斯 · 1889 年 · 夜间', art: '梵高式钴蓝、金赭厚涂', aircraft: '19 世纪载人气球 · 藤篮',
+    brief: '不是飞过原画：从画作创作地出发，用油画笔触重绘橄榄林、圣保罗修道院和旧城。乘气球飞近这三处地标。' },
 ] as const
 
 export type Destination = (typeof DESTINATIONS)[number]

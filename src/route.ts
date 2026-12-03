@@ -1,4 +1,4 @@
-import { isPaintingFlightId, STARRY_BOUNDS, type PaintingFlightId } from './painting-sky.ts'
+import { SAINT_REMY_BOUNDS, SaintRemyTour, type SaintRemyPlace } from './saint-remy.ts'
 import type { AirframeId } from './airframes.ts'
 import { HarbourEscort } from './harbour.ts'
 import { RiverFlight } from './river-flight.ts'
@@ -10,7 +10,7 @@ export const WORLD = { width: 3200, height: 2400 }
 const WALVIS_WORLD = { width: WORLD.width * 2304 / 1448, height: WORLD.height }
 
 export function flightBounds(id: FlightPlan['id']) {
-  return id === 'walvis' ? WALVIS_WORLD : isPaintingFlightId(id) ? STARRY_BOUNDS : WORLD
+  return id === 'walvis' ? WALVIS_WORLD : id === 'saint-remy' ? SAINT_REMY_BOUNDS : WORLD
 }
 
 export type Point = { x: number; y: number }
@@ -53,16 +53,16 @@ export const SOUTH_BEND = { id: 'south-bend', name: '南湾外弯', code: 'S1', 
 
 export type Station = (typeof STATIONS)[number]
 export type Checkpoint = Station | (typeof BUOYS)[number] | typeof RIDGE_EXIT | typeof SOUTH_BEND | typeof APPROACH
-export type Site = Checkpoint | typeof HOME | typeof TOUCHDOWN | HarbourEscort['target'] | NonNullable<RiverFlight['target']> | SurveySite | DuneSite
+export type Site = Checkpoint | typeof HOME | typeof TOUCHDOWN | HarbourEscort['target'] | NonNullable<RiverFlight['target']> | SurveySite | DuneSite | SaintRemyPlace
 export const SITES = [HOME, ...STATIONS, ...BUOYS, RIDGE_EXIT, SOUTH_BEND, APPROACH, TOUCHDOWN]
 export const HOLD_SECONDS = 0.8
 
-export const WORLD_FLIGHT_IDS = ['sydney', 'kyoto', 'vik', 'walvis'] as const
+export const WORLD_FLIGHT_IDS = ['sydney', 'kyoto', 'vik', 'walvis', 'saint-remy'] as const
 export type WorldFlightId = (typeof WORLD_FLIGHT_IDS)[number]
 export const isWorldFlightId = (id: string): id is WorldFlightId => WORLD_FLIGHT_IDS.some(item => item === id)
 
 export type FlightPlan = {
-  id: 'coast' | 'rain' | 'dawn' | WorldFlightId | PaintingFlightId
+  id: 'coast' | 'rain' | 'dawn' | WorldFlightId
   name: string
   time: string
   airframe: AirframeId
@@ -132,12 +132,12 @@ export const WALVIS: FlightPlan = {
   checkpoints: [], ordered: false, landing: false,
 }
 
-export const STARRY_NIGHT: FlightPlan = {
-  id: 'starry-night', name: '星月夜', time: '03:40', airframe: 'skylark',
-  brief: '在梵高的夜空中巡游，近看三个画中地标。',
-  dispatch: '沿柏树、星涡与月晕自由飞行。想找方向时打开航图。',
-  debrief: '夜还很长，再飞一圈也好。',
-  start: { x: 1230, y: 1470, heading: -2.01 },
+export const SAINT_REMY: FlightPlan = {
+  id: 'saint-remy', name: '圣雷米 · 星月夜', time: '03:40', airframe: 'skylark',
+  brief: '在1889年的普罗旺斯乘气球夜游，从橄榄林漂向圣雷米旧城。',
+  dispatch: '去橄榄林、圣保罗修道院和旧城上空看看。按 W/S 调高度，A/D 轻修航向。',
+  debrief: '绕过三处地标，修道院与旧城的灯还没有熄。',
+  start: { x: 620, y: 1620, heading: -0.874 },
   checkpoints: [], ordered: false, landing: false,
 }
 
@@ -168,6 +168,7 @@ export class Journey {
   readonly river?: RiverFlight
   readonly survey?: CoastSurvey
   readonly glide?: DuneGlide
+  readonly saintRemy?: SaintRemyTour
 
   constructor(plan: FlightPlan = FLIGHTS[0], exploring = false) {
     this.plan = plan
@@ -176,9 +177,10 @@ export class Journey {
     if (plan.id === 'kyoto') this.river = new RiverFlight()
     if (plan.id === 'vik') this.survey = new CoastSurvey()
     if (plan.id === 'walvis') this.glide = new DuneGlide()
+    if (plan.id === 'saint-remy') this.saintRemy = new SaintRemyTour()
   }
 
-  get returning() { return !isWorldFlightId(this.plan.id) && !isPaintingFlightId(this.plan.id) && this.recorded.size === this.plan.checkpoints.length }
+  get returning() { return !isWorldFlightId(this.plan.id) && this.recorded.size === this.plan.checkpoints.length }
   get landing() { return this.plan.landing && this.returning && !this.finished }
 
   target(at: Point): Site | undefined {
@@ -187,6 +189,7 @@ export class Journey {
     if (this.river) return this.river.target
     if (this.survey) return this.survey.target(at)
     if (this.glide) return this.glide.target
+    if (this.saintRemy) return this.saintRemy.next(at)
     if (this.landing) {
       const { along, across } = runwayPosition(at)
       return !this.missedLanding && along > TOUCHDOWN_LINE && Math.abs(across) < 195 && along < 650 ? TOUCHDOWN : APPROACH
@@ -230,6 +233,11 @@ export class Journey {
       const site = this.glide.step(at, dt, powered)
       this.finished = this.glide.finished
       return site
+    }
+    if (this.saintRemy) {
+      const place = this.saintRemy.visit(at)
+      this.finished = this.saintRemy.finished
+      return place
     }
     if (this.landing) {
       const { along, across } = runwayPosition(at)

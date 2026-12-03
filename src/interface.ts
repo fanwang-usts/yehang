@@ -20,7 +20,6 @@ export const markup = `
     </div>
     <div class="explore-entry">
       <button id="world-routes" class="quiet">世界航线 <span aria-hidden="true">↗</span></button>
-      <button id="painting-routes" class="quiet painting-entry" disabled>名画航线 <span aria-hidden="true">✦</span></button>
       <button id="hangar" class="quiet">自由巡游 <span aria-hidden="true">↗</span></button>
       <p id="previous" class="previous mono" hidden></p>
     </div>
@@ -87,7 +86,7 @@ export const markup = `
     <div id="capture" class="capture" hidden><span id="capture-label">正在接收信标</span><progress max="1" value="0"></progress></div>
     <div id="edge" class="edge" hidden>已到达航图边缘 · 正在协助转向</div>
   </div>
-  <div class="flight-hint mono"><kbd>A</kbd> <kbd>D</kbd> 转向 <span></span> <kbd>W</kbd> <kbd>S</kbd> 油门</div>
+  <div id="flight-hint" class="flight-hint mono"><kbd>A</kbd> <kbd>D</kbd> 转向 <span></span> <kbd>W</kbd> <kbd>S</kbd> 油门</div>
   <div class="touch-controls" aria-label="触屏飞行控制">
     <div><button data-key="ArrowLeft" aria-label="左转">←</button><button data-key="ArrowRight" aria-label="右转">→</button></div>
     <div><button data-key="ArrowDown" aria-label="减速">−</button><button data-key="ArrowUp" aria-label="加速">+</button></div>
