@@ -1,10 +1,10 @@
 type Size = { readonly width: number; readonly height: number }
 type FlightFraming = 'coast' | 'world' | 'kyoto'
 
-export const FLIGHT_VIEW_MULTIPLIER = 2
+export const FLIGHT_VIEW_MULTIPLIER = 1.5
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-/** Preserve the previous framing and cinematic cues, but show twice that span on both axes. */
+/** Preserve the previous framing and cinematic cues, but show 1.5 times that span on both axes. */
 export function flightCameraZoom(view: Size, terrain: Size, framing: FlightFraming, cinematic = 1): number {
   const previous = framing === 'coast' ? clamp(view.width / 1250, 0.69, 1.13)
     : clamp(view.width / (framing === 'kyoto' ? 1770 : 1550), 0.64, 0.96)

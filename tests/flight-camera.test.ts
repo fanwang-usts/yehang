@@ -9,7 +9,7 @@ const displays = [desktop, mobile, { width: 3440, height: 1440 }, { width: 450, 
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, actual + ' != ' + expected)
 const plans = [...FLIGHTS, SYDNEY, KYOTO, VIK, WALVIS, SAINT_REMY]
 
-test('all eight maps show twice the previous width and height across displays', () => {
+test('all eight maps show 1.5 times the baseline width and height across displays', () => {
   for (const plan of plans) {
     const world = flightBounds(plan.id)
     const framing = plan.id === 'kyoto' ? 'kyoto' : isWorldFlightId(plan.id) ? 'world' : 'coast'
@@ -21,8 +21,8 @@ test('all eight maps show twice the previous width and height across displays', 
       for (const cinematic of beats) {
         const old = Math.max(view.width / world.width, view.height / world.height, base * 0.82 * cinematic)
         const zoom = flightCameraZoom(view, world, framing, cinematic)
-        near((view.width / zoom) / (view.width / old), 2)
-        near((view.height / zoom) / (view.height / old), 2)
+        near((view.width / zoom) / (view.width / old), 1.5)
+        near((view.height / zoom) / (view.height / old), 1.5)
       }
     }
   }
@@ -37,7 +37,7 @@ test('camera-only padding covers both axes, even when a display previously showe
       assert.ok(camera.width >= view.width / zoom && camera.height >= view.height / zoom)
       near(camera.width + camera.x * 2, world.width)
       near(camera.height + camera.y * 2, world.height)
-      assert.ok(camera.x >= -world.width / 2 - 1 && camera.y >= -world.height / 2 - 1)
+      assert.ok(camera.x >= -world.width / 4 - 1 && camera.y >= -world.height / 4 - 1)
     }
   }
   const world = flightBounds('coast')
