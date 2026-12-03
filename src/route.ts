@@ -1,3 +1,4 @@
+import { isPaintingFlightId, STARRY_BOUNDS, type PaintingFlightId } from './painting-sky.ts'
 import type { AirframeId } from './airframes.ts'
 import { HarbourEscort } from './harbour.ts'
 import { RiverFlight } from './river-flight.ts'
@@ -9,7 +10,7 @@ export const WORLD = { width: 3200, height: 2400 }
 const WALVIS_WORLD = { width: WORLD.width * 2304 / 1448, height: WORLD.height }
 
 export function flightBounds(id: FlightPlan['id']) {
-  return id === 'walvis' ? WALVIS_WORLD : WORLD
+  return id === 'walvis' ? WALVIS_WORLD : isPaintingFlightId(id) ? STARRY_BOUNDS : WORLD
 }
 
 export type Point = { x: number; y: number }
@@ -61,7 +62,7 @@ export type WorldFlightId = (typeof WORLD_FLIGHT_IDS)[number]
 export const isWorldFlightId = (id: string): id is WorldFlightId => WORLD_FLIGHT_IDS.some(item => item === id)
 
 export type FlightPlan = {
-  id: 'coast' | 'rain' | 'dawn' | WorldFlightId
+  id: 'coast' | 'rain' | 'dawn' | WorldFlightId | PaintingFlightId
   name: string
   time: string
   airframe: AirframeId
@@ -131,6 +132,15 @@ export const WALVIS: FlightPlan = {
   checkpoints: [], ordered: false, landing: false,
 }
 
+export const STARRY_NIGHT: FlightPlan = {
+  id: 'starry-night', name: '星月夜', time: '03:40', airframe: 'skylark',
+  brief: '在梵高的夜空中巡游，近看三个画中地标。',
+  dispatch: '沿柏树、星涡与月晕自由飞行。想找方向时打开航图。',
+  debrief: '夜还很长，再飞一圈也好。',
+  start: { x: 1230, y: 1470, heading: -2.01 },
+  checkpoints: [], ordered: false, landing: false,
+}
+
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 export const wrapAngle = (radians: number) => Math.atan2(Math.sin(radians), Math.cos(radians))
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
@@ -168,7 +178,7 @@ export class Journey {
     if (plan.id === 'walvis') this.glide = new DuneGlide()
   }
 
-  get returning() { return !isWorldFlightId(this.plan.id) && this.recorded.size === this.plan.checkpoints.length }
+  get returning() { return !isWorldFlightId(this.plan.id) && !isPaintingFlightId(this.plan.id) && this.recorded.size === this.plan.checkpoints.length }
   get landing() { return this.plan.landing && this.returning && !this.finished }
 
   target(at: Point): Site | undefined {

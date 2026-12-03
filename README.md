@@ -60,3 +60,7 @@ npm run preview
 浏览器通关可以复现。打开开发地址加上 `?diagnostics`，开始一个航段，在开发者工具控制台运行 [tests/browser-flight.js](tests/browser-flight.js)。稍后读取 `window.browserFlightResult`。脚本通过游戏平时使用的按键事件控制飞机。
 
 [游戏设计](docs/game-design.md) · [开发与测试记录](docs/devlog.md) · [夜航](docs/screenshots/flight.png) · [雨线](docs/screenshots/rain.png) · [拂晓](docs/screenshots/dawn.png)
+
+### 名画航线 · 星月夜
+主菜单选择「名画航线 → 飞进《星月夜》」。可自由飞过柏树、星涡和月晕，不需要先解锁普通航段，也不计入世界航线进度。A/D 转向，W/S 调油门，M 开画布，Esc 暂停。图中地标按飞近顺序记录，每次起飞重新探索。
+地图使用[公版《星月夜》复制图](https://commons.wikimedia.org/wiki/File:VanGogh-starry_night_edit.jpg)，去框、压缩为 WebP；画像细节与出处见 [MoMA / Vincent van Gogh, The Starry Night (1889)](https://www.moma.org/collection/works/79802?locale=en)。飞机为《夜航》原创贴图。

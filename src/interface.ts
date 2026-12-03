@@ -20,6 +20,7 @@ export const markup = `
     </div>
     <div class="explore-entry">
       <button id="world-routes" class="quiet">世界航线 <span aria-hidden="true">↗</span></button>
+      <button id="painting-routes" class="quiet painting-entry" disabled>名画航线 <span aria-hidden="true">✦</span></button>
       <button id="hangar" class="quiet">自由巡游 <span aria-hidden="true">↗</span></button>
       <p id="previous" class="previous mono" hidden></p>
     </div>

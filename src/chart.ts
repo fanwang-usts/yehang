@@ -1,3 +1,4 @@
+import { isPaintingFlightId, STARRY_PLACES, type PaintingFlightId, type PaintingTour } from './painting-sky.ts'
 import { paintTerrain } from './art.ts'
 import { type Aircraft } from './flight.ts'
 import { HARBOUR_LANDMARKS } from './harbour.ts'
@@ -9,7 +10,7 @@ import { flightBounds, HOME, isWorldFlightId, TOUCHDOWN, type Journey, type Worl
 export class Chart {
   private terrain = paintTerrain(true)
   private scenery: Journey['plan']['id'] = 'coast'
-  readonly worldImages = new Map<WorldFlightId, HTMLImageElement>()
+  readonly worldImages = new Map<WorldFlightId | PaintingFlightId, HTMLImageElement>()
   private readonly points: { x: number; y: number }[] = []
   private sample = -Infinity
 
@@ -18,10 +19,10 @@ export class Chart {
     this.sample = -Infinity
   }
 
-  draw(canvas: HTMLCanvasElement, plane: Aircraft, journey: Journey, large = false) {
+  draw(canvas: HTMLCanvasElement, plane: Aircraft, journey: Journey, large = false, painting?: PaintingTour) {
     if (this.scenery !== journey.plan.id) {
       this.scenery = journey.plan.id
-      if (!isWorldFlightId(this.scenery)) this.terrain = paintTerrain(true, this.scenery)
+      if (!isWorldFlightId(this.scenery) && !isPaintingFlightId(this.scenery)) this.terrain = paintTerrain(true, this.scenery)
     }
     const bounds = flightBounds(this.scenery)
     const width = canvas.width
@@ -40,7 +41,7 @@ export class Chart {
     const river = journey.river
     const survey = journey.survey
     const glide = journey.glide
-    const mapImage = isWorldFlightId(this.scenery) ? this.worldImages.get(this.scenery) : undefined
+    const mapImage = (isWorldFlightId(this.scenery) || isPaintingFlightId(this.scenery)) ? this.worldImages.get(this.scenery) : undefined
     ctx.drawImage(mapImage ?? this.terrain, 0, 0, width, height)
     if (harbour || river || survey || glide) {
       ctx.fillStyle = survey ? '#25262768' : glide ? '#56352d43' : '#12384a62'
@@ -59,6 +60,23 @@ export class Chart {
     }
     ctx.stroke()
 
+    if (isPaintingFlightId(this.scenery)) {
+      for (const place of STARRY_PLACES) {
+        const visited = painting?.seen.has(place.id)
+        ctx.beginPath()
+        ctx.arc(x(place.x), y(place.y), large ? 6 : 3, 0, Math.PI * 2)
+        ctx.fillStyle = visited ? '#c4eee2' : '#ffe5a5'
+        ctx.strokeStyle = '#12234d'
+        ctx.lineWidth = 2
+        ctx.fill()
+        ctx.stroke()
+        if (large) {
+          ctx.font = '13px system-ui, sans-serif'
+          ctx.strokeText(place.name, x(place.x) + 10, y(place.y) + 4)
+          ctx.fillText(place.name, x(place.x) + 10, y(place.y) + 4)
+        }
+      }
+    }
     if (river && large) {
       const routes = [
         { branch: 'river', color: '#9bdce4', points: [...RIVER_BRIDGES, KYOTO_EXITS.river, PAGODA] },

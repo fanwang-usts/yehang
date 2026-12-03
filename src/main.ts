@@ -5,6 +5,8 @@ import { ALLEY_ENTRY } from './river-flight.ts'
 import { Chart } from './chart.ts'
 import { DESTINATIONS, type Destination } from './destinations.ts'
 import { FlightScene } from './FlightScene.ts'
+import { PAINTING_FLIGHTS } from './painting-flights.ts'
+import { isPaintingFlightId, STARRY_PLACES } from './painting-sky.ts'
 import { markup } from './interface.ts'
 import { ESCORT_RANGE, ESCORT_SECONDS, ESCORT_SPEED_TOLERANCE, FERRY_SPEED } from './harbour.ts'
 import { isAvailable, nextFlight, readLogbook, recordFlight } from './logbook.ts'
@@ -21,6 +23,7 @@ function element<T extends HTMLElement>(selector: string) {
 element('#app').innerHTML = markup
 
 const start = element<HTMLButtonElement>('#start')
+const paintingMenu = element<HTMLButtonElement>('#painting-routes')
 const menu = element('#menu')
 const hud = element('#hud')
 const dialog = element<HTMLDialogElement>('#dialog')
@@ -56,7 +59,8 @@ const flightKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '
 const fallbackCodes: Record<string, string> = { a: 'KeyA', d: 'KeyD', w: 'KeyW', s: 'KeyS', m: 'KeyM' }
 
 let returnMode: 'flight' | 'free' = 'flight'
-let modal: 'help' | 'logbook' | 'hangar' | 'atlas' | 'pause' | 'chart' | 'arrival' | 'world-record' | undefined
+let modal: 'help' | 'logbook' | 'hangar' | 'atlas' | 'pause' | 'chart' | 'arrival' | 'world-record' | 'painting' | undefined
+let paintingTicket: symbol | undefined
 let lastFocus: HTMLElement | null = null
 let messageTimer = 0
 let lastDraw = -Infinity
@@ -81,10 +85,14 @@ function storageWrite(key: string, value: string) {
 }
 
 const scene = new FlightScene({
-  ready: () => { start.disabled = false },
+  ready: () => { start.disabled = paintingMenu.disabled = false },
   update: updateInterface,
   record: receive,
   arrival: arrive,
+  paintingVisit: (name, note, completed) => {
+    audio.chime(completed)
+    announce(name + ' · ' + (completed ? '三处地标都看过了。想继续飞，夜空还在。' : note), 4800)
+  },
 })
 const game = new Phaser.Game({
   type: Phaser.CANVAS,
@@ -147,8 +155,9 @@ function durationText(seconds: number) {
 
 function begin(plan: FlightPlan, airframe = plan.airframe, exploring = false) {
   const world = isWorldFlightId(plan.id) ? WORLD_FLIGHTS[plan.id] : undefined
-  if (start.disabled || (!world && !isAvailable(plan, flightBook))
-    || (exploring && !FLIGHTS.some(leg => leg.airframe === airframe && isAvailable(leg, flightBook)))) return
+  const painting = isPaintingFlightId(plan.id) ? PAINTING_FLIGHTS[plan.id] : undefined
+  if (start.disabled || (!world && !painting && !isAvailable(plan, flightBook))
+    || (exploring && !painting && !FLIGHTS.some(leg => leg.airframe === airframe && isAvailable(leg, flightBook)))) return
   void audio.unlock()
   audio.resetScore()
   closeDialog()
@@ -158,7 +167,8 @@ function begin(plan: FlightPlan, airframe = plan.airframe, exploring = false) {
   lastDawnTime = 0
   dawn.style.opacity = ''
   scene.startFlight(plan, airframe, exploring)
-  setText('#aircraft-name', AIRFRAMES[airframe].name)
+  setText('#aircraft-name', painting?.aircraft ?? AIRFRAMES[airframe].name)
+  hud.classList.toggle('painting-hud', !!painting)
   rainVeil.style.opacity = ''
   element('#count').hidden = exploring || !!world
   element('#logs').hidden = exploring || !!world
@@ -167,7 +177,7 @@ function begin(plan: FlightPlan, airframe = plan.airframe, exploring = false) {
   hud.classList.toggle('survey-hud', plan.id === 'vik')
   hud.classList.toggle('dune-hud', plan.id === 'walvis')
   rainVeil.classList.toggle('dune-fog', plan.id === 'walvis')
-  setText('#chart-title', world?.chart ?? '沿岸航图')
+  setText('#chart-title', painting?.chart ?? world?.chart ?? '沿岸航图')
   element('#logs').replaceChildren(...(exploring ? [] : plan.checkpoints).map(site => {
     const row = document.createElement('li')
     row.dataset.station = site.id
@@ -176,13 +186,13 @@ function begin(plan: FlightPlan, airframe = plan.airframe, exploring = false) {
     row.append(mark, site.name)
     return row
   }))
-  setText('#mission-name', exploring ? plan.name + ' · 巡游' : plan.name)
+  setText('#mission-name', painting ? plan.name + ' · 画中巡游' : exploring ? plan.name + ' · 巡游' : plan.name)
   menu.hidden = true
   hud.hidden = false
   start.blur()
   lastDraw = -Infinity
   updateInterface(scene)
-  announce((world?.radio ?? '白堤电台') + ' · ' + (exploring ? '没有指定航线，沿你想去的方向飞。' : plan.dispatch), 6600)
+  announce((painting?.radio ?? world?.radio ?? '白堤电台') + ' · ' + (exploring && !painting ? '没有指定航线，沿你想去的方向飞。' : plan.dispatch), 6600)
 }
 
 function openDialog(kind: NonNullable<typeof modal>, tag: string, title: string, body: string,
@@ -206,6 +216,7 @@ function openDialog(kind: NonNullable<typeof modal>, tag: string, title: string,
 }
 
 function closeDialog() {
+  paintingTicket = undefined
   unmountAtlas?.()
   unmountAtlas = undefined
   modal = undefined
@@ -246,7 +257,7 @@ function openLogbook() {
 
 function hangar() {
   const choices = FLIGHTS.filter(plan => isAvailable(plan, flightBook))
-  const sceneNames = { coast: '白堤沿岸', rain: '灰绿外海', dawn: '拂晓平原', sydney: '悉尼港', kyoto: '京都', vik: '冰岛维克', walvis: '鲸湾港' }
+  const sceneNames = { coast: '白堤沿岸', rain: '灰绿外海', dawn: '拂晓平原', sydney: '悉尼港', kyoto: '京都', vik: '冰岛维克', walvis: '鲸湾港', 'starry-night': '星月夜' }
   openDialog('hangar', '白堤机场 / 机棚', '自由巡游',
     '<div class="hangar-options"><label>场景<select id="hangar-scene">' + choices.map(plan =>
       '<option value="' + plan.id + '">' + sceneNames[plan.id] + '</option>').join('')
@@ -328,6 +339,48 @@ function openWorld() {
   })
 }
 
+function loadPaintingImage(url: string) {
+  const image = new Image()
+  image.src = url
+  return image.decode().then(() => image)
+}
+
+function openPaintings() {
+  const paintings = Object.entries(PAINTING_FLIGHTS)
+  openDialog('painting', '白堤航空电台 / 名画航线', '名画航线',
+    '<div class="painting-cards">' + paintings.map(([id, art]) =>
+      '<article class="painting-card"><img src="' + art.image + '" alt="画作：钴蓝的星涡、金色月晕与柏树下的村落">'
+      + '<div class="painting-caption"><small class="mono">画中飞行 / 首航</small><h3>' + art.artwork + '</h3>'
+      + '<a href="' + art.source + '" target="_blank" rel="noopener noreferrer">' + art.artist + ' ↗</a>'
+      + '<p>' + art.caption + '</p><button type="button" class="primary" data-painting="' + id + '">飞进《' + art.artwork + '》</button>'
+      + '<p class="painting-status" role="status" aria-live="polite"></p></div></article>').join('') + '</div>',
+    [{ text: '返回', action: closeDialog }])
+  for (const button of dialogBody.querySelectorAll<HTMLButtonElement>('[data-painting]')) {
+    button.addEventListener('click', async () => {
+      const id = button.dataset.painting
+      if (!id || !isPaintingFlightId(id)) return
+      const art = PAINTING_FLIGHTS[id]
+      const ticket = paintingTicket = Symbol(id)
+      const status = button.parentElement!.querySelector<HTMLElement>('.painting-status')!
+      button.disabled = true
+      status.textContent = '正在展开画布…'
+      void audio.unlock()
+      try {
+        const [landscape, aircraft] = await Promise.all([loadPaintingImage(art.image), loadPaintingImage(art.plane)])
+        if (modal !== 'painting' || paintingTicket !== ticket) return
+        scene.preparePaintingScenery(id, landscape, aircraft)
+        chart.worldImages.set(id, landscape)
+        begin(art.plan, art.plan.airframe, true)
+      } catch {
+        if (paintingTicket !== ticket || modal !== 'painting') return
+        button.disabled = false
+        status.textContent = '画布没有载入，请重试。'
+      }
+    })
+  }
+  dialogBody.querySelector<HTMLButtonElement>('[data-painting]')?.focus()
+}
+
 function showWorldRecord() {
   openDialog('world-record', '世界航线 / 环航日志', '四站都飞过了。',
     '<p>从悉尼的暮色到鲸湾港的清晨，四趟航程已经记下。</p><ul class="world-record">'
@@ -348,7 +401,8 @@ function pause() {
 function pauseDialog() {
   const id = scene.journey.plan.id
   const world = isWorldFlightId(id) ? WORLD_FLIGHTS[id] : undefined
-  openDialog('pause', (world?.radio ?? '白堤电台') + ' / 暂停', '巡航暂停',
+  const painting = isPaintingFlightId(id) ? PAINTING_FLIGHTS[id] : undefined
+  openDialog('pause', (painting?.radio ?? world?.radio ?? '白堤电台') + ' / 暂停', '巡航暂停',
     '<p><kbd>A</kbd> <kbd>D</kbd> 转向 · <kbd>W</kbd> <kbd>S</kbd> 油门 · <kbd>M</kbd> 航图</p>',
     [
       { text: '继续飞行', action: resume, primary: true },
@@ -358,6 +412,7 @@ function pauseDialog() {
         pauseDialog()
       } },
       ...(world ? [{ text: '回到世界航线', action: () => { toMenu(); openWorld() } }] : []),
+      ...(painting ? [{ text: '回到名画航线', action: () => { toMenu(); openPaintings() } }] : []),
       { text: '返回主界面', action: toMenu },
     ])
   const soundButton = dialogActions.children[1]
@@ -370,15 +425,15 @@ function openChart() {
   scene.mode = 'pause'
   clearInput()
   const id = scene.journey.plan.id
-  const title = isWorldFlightId(id) ? WORLD_FLIGHTS[id].chart : '沿岸航图'
-  const cue = scene.journey.river ? '飞过木桥后任选一条路。蓝线沿河穿过桥灯，金线跟着东岸檐灯。两条路都通向八坂塔。'
+  const title = isWorldFlightId(id) ? WORLD_FLIGHTS[id].chart : isPaintingFlightId(id) ? PAINTING_FLIGHTS[id].chart : '沿岸航图'
+  const cue = isPaintingFlightId(id) ? '金点是还没飞近的画中地标，青点是已到访的地方。' : scene.journey.river ? '飞过木桥后任选一条路。蓝线沿河穿过桥灯，金线跟着东岸檐灯。两条路都通向八坂塔。'
     : scene.journey.glide ? '沿两道上升气流滑翔到泻湖，也可以向东绕飞干河床和粉盐田。'
     : scene.journey.survey ? '图上的短线标出测风带。浅青色是已测岸段。' : '虚线指向当前引导目标。'
   openDialog('chart', '航路记录 / 航图', title,
     '<canvas id="large-chart" width="560" height="420" aria-label="北向上的航图，标有当前航段的目标"></canvas><p>'
     + cue + '查看航图时，飞机会暂停。</p>',
     [{ text: '继续飞行', action: resume, primary: true }])
-  chart.draw(element('#large-chart'), scene.plane, scene.journey, true)
+  chart.draw(element('#large-chart'), scene.plane, scene.journey, true, scene.paintingTour)
 }
 
 function toMenu() {
@@ -480,12 +535,12 @@ function updateInterface({ plane, journey, mode, weather, airCurrent }: FlightSc
   setText('#speed', String(Math.round(plane.speed * 0.8)))
   setText('#heading', String(Math.round(heading) % 360).padStart(3, '0'))
   setText('#count', count + ' / ' + journey.plan.checkpoints.length)
-  setText('#nav-label', journey.exploring ? '自由巡游' : mode === 'rollout' ? '已接地' : journey.finished ? '航段结束'
+  setText('#nav-label', scene.paintingTour ? '画中漫游' : journey.exploring ? '自由巡游' : mode === 'rollout' ? '已接地' : journey.finished ? '航段结束'
     : journey.escort ? '伴飞目标' : journey.survey ? '岸线测风' : journey.glide ? '滑翔目标' : journey.landing
     ? '进场指引' : journey.returning ? '返回机场' : journey.plan.ordered ? '下一航点' : '最近信标')
-  setText('#target', target?.name ?? (journey.exploring ? AIRFRAMES[plane.airframe].name
+  setText('#target', scene.paintingTour ? '地标 ' + scene.paintingTour.seen.size + ' / ' + STARRY_PLACES.length : target?.name ?? (journey.exploring ? AIRFRAMES[plane.airframe].name
     : journey.escort ? '环形码头' : journey.survey ? '岬角背风处' : journey.glide ? '泻湖' : journey.plan.landing ? '白堤跑道' : '自由飞行'))
-  setText('#target-distance', target ? (distance(target, plane) / 280).toFixed(1) + ' 海里' : '')
+  setText('#target-distance', scene.paintingTour ? '自由飞行 · M 看画布' : target ? (distance(target, plane) / 280).toFixed(1) + ' 海里' : '')
   compass.hidden = !target
   if (target) compass.style.transform = 'rotate(' + (Math.atan2(target.y - plane.y, target.x - plane.x) + Math.PI / 2) + 'rad)'
   document.querySelectorAll<HTMLElement>('[data-station]').forEach((row, i) => {
@@ -566,7 +621,7 @@ function updateInterface({ plane, journey, mode, weather, airCurrent }: FlightSc
     setText('#glide-mode', glide.powered ? '爬升 · 余高' : '滑翔 · 余高')
     glideHeight.value = glide.height
   }
-  chart.draw(mapCanvas, plane, journey)
+  chart.draw(mapCanvas, plane, journey, false, scene.paintingTour)
 }
 
 const touchKeys = new Map<number, string>()
@@ -601,6 +656,7 @@ start.addEventListener('click', () => {
 element('#logbook').addEventListener('click', openLogbook)
 element('#hangar').addEventListener('click', hangar)
 element('#world-routes').addEventListener('click', openWorld)
+paintingMenu.addEventListener('click', openPaintings)
 element('#help').addEventListener('click', help)
 element('#menu-sound').addEventListener('click', () => setSound(!sound))
 element('#pause').addEventListener('click', pause)
@@ -609,7 +665,7 @@ element('#chart-button').addEventListener('click', openChart)
 dialog.addEventListener('cancel', event => {
   event.preventDefault()
   if (modal === 'pause' || modal === 'chart') resume()
-  if (modal === 'help' || modal === 'logbook' || modal === 'hangar' || modal === 'atlas' || modal === 'world-record') closeDialog()
+  if (modal === 'help' || modal === 'logbook' || modal === 'hangar' || modal === 'atlas' || modal === 'painting' || modal === 'world-record') closeDialog()
 })
 function keyCode(event: KeyboardEvent) {
   return event.code || fallbackCodes[event.key?.toLowerCase()] || event.key
@@ -662,6 +718,8 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('diagnostics
       height: scene.journey.glide.height, reached: scene.journey.glide.reached,
       lift: scene.journey.glide.lift, powered: scene.journey.glide.powered, assist: scene.journey.glide.assist,
     } : undefined,
+    view: { zoom: scene.cameras.main.zoom, width: scene.cameras.main.width / scene.cameras.main.zoom, height: scene.cameras.main.height / scene.cameras.main.zoom },
+    painting: scene.paintingTour ? { visited: [...scene.paintingTour.seen] } : undefined,
     fps: game.loop.actualFps, world: flightBounds(scene.journey.plan.id),
   }) })
 }

@@ -584,3 +584,18 @@ dialog[data-kind='atlas'] { width: min(1070px, calc(100vw - 32px)); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* Painting routes keep the artwork visible behind a compact interface. */
+.painting-entry { color: #f6d390; }
+dialog[data-kind='painting'] { width: min(780px, calc(100vw - 28px)); }
+.painting-cards { display: grid; gap: 12px; }
+.painting-card { border: 1px solid #daba773b; border-radius: 14px; overflow: hidden; background: #101a36; }
+.painting-card > img { display: block; width: 100%; height: clamp(145px, 35vh, 290px); object-fit: cover; object-position: 50% 50%; }
+.painting-caption { padding: clamp(12px, 3vw, 22px); }
+.painting-caption > small { color: #f4ce85; letter-spacing: .12em; }
+.painting-caption h3 { margin: 5px 0; color: #fff0cd; font: 400 clamp(24px, 5vw, 35px) var(--serif); }
+.painting-caption a { color: #bfd0f5; font-size: 12px; text-underline-offset: 3px; }
+.painting-caption > p { margin: 9px 0; }
+.painting-status:empty { display: none; }
+.painting-hud #nav-arrow, .painting-hud .signal > div:first-child { display: none; }
+.painting-hud #target, .painting-hud #mission-name { color: #fff0be; }
